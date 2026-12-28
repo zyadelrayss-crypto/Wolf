@@ -1,0 +1,37 @@
+name = "wolfconfig"
+compatibility_date = "2024-12-01"
+pages_build_output_dir = "public"
+
+# Create D1 database in Cloudflare Dashboard or via:
+#   npx wrangler d1 create wolfconfig-db
+# Then paste its database_id below and import d1_wolfconfig_schema.sql (or d1_wolfconfig_migrated.sql).
+[[d1_databases]]
+binding = "DB"
+database_name = "wolfconfig-db"
+database_id = "REPLACE_WITH_YOUR_D1_DATABASE_ID"
+
+# Create KV namespace for APK/DEX/PAK/Lua/Vault binary CDN storage via:
+#   npx wrangler kv namespace create WOLF_CDN_FILES
+[[kv_namespaces]]
+binding = "CDN_FILES"
+id = "REPLACE_WITH_YOUR_KV_NAMESPACE_ID"
+
+[vars]
+SITE_BRAND = "WOLF PANEL"
+SITE_DOMAIN = "wolfconfig.com"
+CDN_PUBLIC_BASE = "https://cdn.wolfconfig.com"
+CDN_FALLBACK_BASE = "https://wolfconfig.com"
+KEY_STATIC_SECRET = "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E"
+BOT_KEY_PREFIX = "WOLF BASIC-"
+FREE_KEY_1H_PREFIX = "WOLF-1H-"
+FREE_KEY_3H_PREFIX = "WOLF-3H-"
+REPORT_CHANNEL_ID = "-1005933347941"
+REPORT_CHANNEL_INVITE = "https://t.me/+3dBw4XxWMr0xNWE0"
+REPORT_FROM_EMAIL = "support@wolfconfig.com"
+
+# Optional Cloudflare Secrets (recommended via `npx wrangler pages secret put ...`):
+#   SESSION_SECRET
+#   CDN_ADMIN_TOKEN
+#   BOT_SECRET
+#   MOD_INGEST_SECRET
+#   REPORT_BOT_TOKEN

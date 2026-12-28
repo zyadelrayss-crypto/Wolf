@@ -1,0 +1,16 @@
+name = "wolfconfig-cdn"
+main = "src/index.js"
+compatibility_date = "2024-12-01"
+workers_dev = true
+preview_urls = false
+
+routes = [
+  { pattern = "cdn.wolfconfig.com", custom_domain = true }
+]
+
+[[kv_namespaces]]
+binding = "CDN_FILES"
+id = "REPLACE_WITH_SAME_KV_NAMESPACE_ID"
+
+# Secret required via `npx wrangler secret put CDN_ADMIN_TOKEN`:
+#   CDN_ADMIN_TOKEN
