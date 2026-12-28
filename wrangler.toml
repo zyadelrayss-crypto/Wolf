@@ -1,17 +1,15 @@
-name = "wolfconfig"
+name = "wolf"
 compatibility_date = "2024-12-01"
 pages_build_output_dir = "public"
 
-# Attach D1 ("DB") and KV ("CDN_FILES") in Cloudflare Dashboard -> Pages -> Settings -> Bindings,
-# OR uncomment below with your real IDs if deploying via CLI (`npx wrangler pages deploy public`).
-# [[d1_databases]]
-# binding = "DB"
-# database_name = "wolfconfig-db"
-# database_id = "YOUR_D1_DATABASE_ID"
-#
-# [[kv_namespaces]]
-# binding = "CDN_FILES"
-# id = "YOUR_KV_NAMESPACE_ID"
+[[d1_databases]]
+binding = "DB"
+database_name = "wolfconfig-db"
+database_id = "666975f7-8c91-4a51-aeaf-bb162e352132"
+
+[[kv_namespaces]]
+binding = "CDN_FILES"
+id = "71764706bb804cc7903fbb4699753f98"
 
 [vars]
 SITE_BRAND = "WOLF PANEL"

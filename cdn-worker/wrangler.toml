@@ -10,7 +10,7 @@ routes = [
 
 [[kv_namespaces]]
 binding = "CDN_FILES"
-id = "REPLACE_WITH_SAME_KV_NAMESPACE_ID"
+id = "71764706bb804cc7903fbb4699753f98"
 
 # Secret required via `npx wrangler secret put CDN_ADMIN_TOKEN`:
 #   CDN_ADMIN_TOKEN
