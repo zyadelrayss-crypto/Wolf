@@ -5,6 +5,7 @@ import { jsonResp, redirectResp } from "../src/db.js";
 import { handleKeys } from "../src/keys.js";
 import { handleLauncherAndCdn } from "../src/launcher.js";
 import { handlePublicKey } from "../src/public_key.js";
+import { ensureSchema } from "../src/schema.js";
 import { handleUsersAndServer } from "../src/users.js";
 
 export async function onRequest(context) {
@@ -49,6 +50,9 @@ export async function onRequest(context) {
       );
     }
 
+    // Auto-create D1 tables + clean WolF defaults on first request if DB is empty
+    await ensureSchema(env.DB);
+
     // 1) Public API endpoints
     if (pathname === "/connect") {
       return await handleConnect(context);
@@ -73,8 +77,8 @@ export async function onRequest(context) {
       return await handleLauncherAndCdn(context, pathname, null);
     }
 
-    // 3) Auth routes (/, /login, /register, /logout)
-    if (pathname === "/" || pathname === "/login" || pathname === "/register" || pathname === "/logout") {
+    // 3) Auth routes (/, /login, /register, /logout, /setup)
+    if (pathname === "/" || pathname === "/login" || pathname === "/register" || pathname === "/logout" || pathname === "/setup") {
       return await handleAuth(context, pathname);
     }
 
