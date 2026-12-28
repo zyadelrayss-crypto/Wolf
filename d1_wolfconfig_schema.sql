@@ -316,9 +316,3 @@ INSERT INTO `launcher_ui_config` (
   'تفعيل الملفات وتشغيل PUBG', 'تنظيف وإرجاع اللعبة رسمي', '#A78BFA', '',
   0, '', 1, datetime('now')
 );
-
--- Existing admin/reseller accounts
-INSERT OR IGNORE INTO `users` (`id_users`, `fullname`, `username`, `email`, `reset_link_token`, `exp_date`, `level`, `saldo`, `status`, `uplink`, `password`, `user_ip`, `created_at`, `updated_at`, `expiration_date`) VALUES
-(1, 'Admin Mr ZE', 'AdminMrZE', 'support@t35m.com', 'a886a84c38036225b4bcabfd81e7d1f0582', '2023-07-23 01:22:54', 1, 2147228724, 1, 'admin', '$2y$08$bkzwSJ47amBBzahibVavxOIqKOh0ua7dZyJxHcb5mkJpulGqYwJdy', '42.109.149.*', '2022-06-22 22:15:21', '2026-12-25 06:14:59', '2050-01-01 00:00:00'),
-(2, 'zead', 'RRXc', '', '', '', 2, 9999499, 1, 'AdminMrZE', '$2y$08$f1ZWFvwvkGiPZ6yHspCWHubv6Xoozfc2YdzJZrRwt6Kz.u9TuT9aK', '156.197.135.66', '2026-11-24 06:48:11', '2026-11-25 07:07:33', '2029-01-23 06:47:30'),
-(3, 'zead1213', 'zezo111122', '', '', '', 3, 5, 1, 'AdminMrZE', '$2y$08$UC3gGOT6/90Rs7SH.ByX9uQF/VOsPhbz.4Y.O36N1UnA/ad/riefq', '156.197.135.66', '2026-11-24 07:11:17', '2026-11-24 07:11:17', '2026-12-09 07:10:43');
