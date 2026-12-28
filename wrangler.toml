@@ -2,14 +2,9 @@ name = "wolf"
 compatibility_date = "2024-12-01"
 pages_build_output_dir = "public"
 
-[[d1_databases]]
-binding = "DB"
-database_name = "wolfconfig-db"
-database_id = "666975f7-8c91-4a51-aeaf-bb162e352132"
-
-[[kv_namespaces]]
-binding = "CDN_FILES"
-id = "71764706bb804cc7903fbb4699753f98"
+# Production Bindings are attached on Cloudflare Pages project "wolf":
+#   D1 ("DB")       -> wolfconfig-db (666975f7-8c91-4a51-aeaf-bb162e352132)
+#   KV ("CDN_FILES")-> WOLF_CDN_FILES (71764706bb804cc7903fbb4699753f98)
 
 [vars]
 SITE_BRAND = "WOLF PANEL"
