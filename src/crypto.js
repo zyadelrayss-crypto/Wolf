@@ -1,5 +1,11 @@
 import bcrypt from "./bcrypt.js";
 
+bcrypt.setRandomFallback((len) => {
+  const arr = new Uint8Array(len);
+  globalThis.crypto.getRandomValues(arr);
+  return Array.from(arr);
+});
+
 const PASS_SALT_PREFIX = "XquxmymXDtWRA66D";
 
 // Pure JS RFC 1321 MD5 (matches PHP md5() byte-for-byte for UTF-8 strings)
