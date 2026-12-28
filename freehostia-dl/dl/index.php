@@ -6,7 +6,7 @@ declare(strict_types=1);
  * Upload into Freehostia public_html/dl/ (or wolfconfig.com/dl/) so direct file links
  * never hit Freehostia bandwidth/disk/cURL limits.
  */
-$base = 'https://wolfconfig.com';
+$base = 'https://key-server.wolfconfig.com';
 
 $rawReq = trim((string) ($_GET['f'] ?? ''), '/');
 if ($rawReq === '' || $rawReq === 'index.php') {

@@ -237,7 +237,7 @@ export async function handleAuth(ctx, pathname) {
             <i class="bi bi-shield-fill-check fs-2" style="color:#fde68a;"></i>
           </div>
           <h3 class="fw-bold mb-0">${esc(brand)}</h3>
-          <small class="text-white-50">wolfconfig.com • Cloudflare Edge</small>
+          <small class="text-white-50">key-server.wolfconfig.com • Cloudflare Edge</small>
         </div>
         <form method="POST" action="/login">
           <div class="mb-3">

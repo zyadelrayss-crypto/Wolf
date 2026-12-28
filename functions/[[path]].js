@@ -3,6 +3,7 @@ import { handleBotApi } from "../src/bot.js";
 import { handleConnect } from "../src/connect.js";
 import { jsonResp, redirectResp } from "../src/db.js";
 import { handleKeys } from "../src/keys.js";
+import { handleCorporateSite } from "../src/landing.js";
 import { handleLauncherAndCdn } from "../src/launcher.js";
 import { handlePublicKey } from "../src/public_key.js";
 import { ensureSchema } from "../src/schema.js";
@@ -23,6 +24,12 @@ export async function onRequest(context) {
     pathname.startsWith("/assets/")
   ) {
     return next();
+  }
+
+  // Serve classic corporate profile on the primary root domain (wolfconfig.com / www.wolfconfig.com)
+  const host = url.hostname.toLowerCase();
+  if (host === "wolfconfig.com" || host === "www.wolfconfig.com") {
+    return handleCorporateSite(pathname);
   }
 
   // CORS preflight for API / CDN / Public endpoints

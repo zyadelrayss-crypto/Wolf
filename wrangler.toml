@@ -8,9 +8,9 @@ pages_build_output_dir = "public"
 
 [vars]
 SITE_BRAND = "WOLF PANEL"
-SITE_DOMAIN = "wolfconfig.com"
-CDN_PUBLIC_BASE = "https://cdn.wolfconfig.com"
-CDN_FALLBACK_BASE = "https://wolfconfig.com"
+SITE_DOMAIN = "key-server.wolfconfig.com"
+CDN_PUBLIC_BASE = "https://key-server.wolfconfig.com"
+CDN_FALLBACK_BASE = "https://key-server.wolfconfig.com"
 KEY_STATIC_SECRET = "Vm8Lk7Uj2JmsjCPVPVjrLa7zgfx3uz9E"
 BOT_KEY_PREFIX = "WOLF BASIC-"
 FREE_KEY_1H_PREFIX = "WOLF-1H-"
