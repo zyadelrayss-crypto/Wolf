@@ -1,4 +1,4 @@
-import bcrypt from "bcryptjs";
+import bcrypt from "./bcrypt.js";
 
 const PASS_SALT_PREFIX = "XquxmymXDtWRA66D";
 
