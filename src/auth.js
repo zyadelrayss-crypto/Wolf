@@ -44,8 +44,67 @@ export async function handleAuth(ctx, pathname) {
   }
 
   const existing = await getSessionUser(ctx);
-  if (existing && (pathname === "/" || pathname === "/login" || pathname === "/register")) {
+  if (existing && (pathname === "/" || pathname === "/login" || pathname === "/register" || pathname === "/setup")) {
     return redirectResp("/dashboard");
+  }
+
+  // First-time clean Owner Setup when users table has 0 users
+  const userCountRow = await dbOne(env.DB, "SELECT COUNT(*) AS cnt FROM `users`");
+  const hasAnyUsers = Number(userCountRow?.cnt || 0) > 0;
+  if (!hasAnyUsers && (pathname === "/" || pathname === "/login" || pathname === "/setup")) {
+    if (pathname === "/setup" && request.method === "POST") {
+      const { fields } = await parseBody(request);
+      const username = String(fields.username || "").trim();
+      const fullname = String(fields.fullname || "WolF Owner").trim();
+      const email = String(fields.email || "owner@wolfconfig.com").trim();
+      const password = String(fields.password || "");
+      const password2 = String(fields.password2 || "");
+      if (!/^[A-Za-z0-9_]{4,25}$/.test(username)) {
+        return redirectResp("/setup", [flashCookie("danger", "Username must be 4-25 alphanumeric characters.", isSecure)]);
+      }
+      if (password.length < 6 || password !== password2) {
+        return redirectResp("/setup", [flashCookie("danger", "Passwords must match and be at least 6 characters.", isSecure)]);
+      }
+      const now = nowSql();
+      await dbRun(
+        env.DB,
+        "INSERT INTO `users` (`fullname`,`username`,`email`,`level`,`saldo`,`status`,`uplink`,`password`,`user_ip`,`created_at`,`updated_at`,`expiration_date`) VALUES (?,?,?,1,9999999,1,'Owner',?,?,?,?,'2035-01-01 00:00:00')",
+        [fullname, username, email, hashPassword(password), clientIp(request), now, now]
+      );
+      return redirectResp("/login", [flashCookie("success", `Owner account <b>${esc(username)}</b> created! You can log in now.`, isSecure)]);
+    }
+    const clearSetupFlash = cookies.wolf_flash ? [buildSetCookie("wolf_flash", "", 0, isSecure)] : [];
+    const setupFlash = (() => { try { return cookies.wolf_flash ? JSON.parse(cookies.wolf_flash) : null; } catch { return null; } })();
+    const setupHtml = renderLayout({
+      title: "First-Time Setup",
+      brand,
+      currentPath: "/login",
+      showNav: false,
+      flash: setupFlash,
+      content: `
+      <div class="d-flex justify-content-center align-items-center" style="min-height:85vh;">
+        <div class="card p-4" style="max-width:450px;width:100%;border-radius:24px;">
+          <div class="text-center mb-3">
+            <div class="d-inline-flex align-items-center justify-content-center rounded-circle mb-2" style="width:58px;height:58px;background:rgba(167,139,250,0.22);border:1px solid rgba(255,255,255,0.2);">
+              <i class="bi bi-stars fs-2" style="color:#fde68a;"></i>
+            </div>
+            <h4 class="fw-bold mb-1">${esc(brand)} — Setup</h4>
+            <small class="text-white-50">Create your fresh Owner account (first time only)</small>
+          </div>
+          <form method="POST" action="/setup">
+            <div class="mb-2"><label class="form-label">Owner Username</label><input class="form-control" name="username" required minlength="4" maxlength="25" placeholder="wolfadmin"></div>
+            <div class="mb-2"><label class="form-label">Display Name</label><input class="form-control" name="fullname" value="WolF Owner" required></div>
+            <div class="mb-2"><label class="form-label">Email</label><input class="form-control" name="email" type="email" value="owner@wolfconfig.com" required></div>
+            <div class="mb-2"><label class="form-label">Password</label><input class="form-control" name="password" type="password" required minlength="6" placeholder="Min 6 chars"></div>
+            <div class="mb-3"><label class="form-label">Confirm Password</label><input class="form-control" name="password2" type="password" required minlength="6" placeholder="Repeat password"></div>
+            <button type="submit" class="btn btn-light w-100 fw-bold rounded-pill py-2" style="color:#4c1d95;">Create Owner &amp; Finish Setup</button>
+          </form>
+        </div>
+      </div>`,
+    });
+    const h = new Headers({ "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
+    for (const c of clearSetupFlash) h.append("Set-Cookie", c);
+    return new Response(setupHtml, { status: 200, headers: h });
   }
 
   if (pathname === "/register") {
