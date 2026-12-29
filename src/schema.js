@@ -107,17 +107,20 @@ export const SCHEMA_STATEMENTS = [
   )`,
   `CREATE TABLE IF NOT EXISTS launcher_ui_config (
     id INTEGER PRIMARY KEY DEFAULT 1,
-    app_title TEXT NOT NULL DEFAULT 'WOLF VIP LAUNCHER',
-    app_subtitle TEXT NOT NULL DEFAULT 'Shizuku Loader • PUBG Mobile 4.7',
+    app_title TEXT NOT NULL DEFAULT 'WOLF VIP',
+    app_subtitle TEXT NOT NULL DEFAULT 'WOLF CONFIG',
     badge_text TEXT NOT NULL DEFAULT 'WOLF',
-    app_version TEXT NOT NULL DEFAULT 'V9.4',
-    launch_btn_text TEXT NOT NULL DEFAULT 'تفعيل الملفات وتشغيل PUBG',
-    clean_btn_text TEXT NOT NULL DEFAULT 'تنظيف وإرجاع اللعبة رسمي',
-    accent_color TEXT NOT NULL DEFAULT '#A78BFA',
+    app_version TEXT NOT NULL DEFAULT '4.7.2',
+    launch_btn_text TEXT NOT NULL DEFAULT 'تشغيل',
+    clean_btn_text TEXT NOT NULL DEFAULT 'إيقاف',
+    setup_btn_text TEXT NOT NULL DEFAULT 'Install & Activate',
+    accent_color TEXT NOT NULL DEFAULT '#D4AF37',
     notice_text TEXT DEFAULT '',
     maintenance INTEGER NOT NULL DEFAULT 0,
     maintenance_msg TEXT DEFAULT '',
-    pak_loads_remote_lua INTEGER NOT NULL DEFAULT 1,
+    shizuku_auto_prompt INTEGER NOT NULL DEFAULT 1,
+    edition_versions TEXT NOT NULL DEFAULT '{}',
+    pak_loads_remote_lua INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL
   )`,
   `CREATE TABLE IF NOT EXISTS launcher_vault (
@@ -257,7 +260,7 @@ export const SCHEMA_STATEMENTS = [
   `INSERT OR IGNORE INTO _ftext (id, _status, _ftext) VALUES (1, 'Safe', 'WOLF SERVER :- 100% SAFE')`,
   `INSERT OR IGNORE INTO Feature (id, ESP, Item, SilentAim, AIM, BulletTrack, Memory, Floating, Setting, Skin, Tier, VibBadge) VALUES (1, 'on', 'on', 'off', 'on', 'off', 'on', 'on', 'on', 'on', 'pro', 'on')`,
   `INSERT OR IGNORE INTO credit (id, name) VALUES (1, 'WolF')`,
-  `INSERT OR IGNORE INTO launcher_ui_config (id, app_title, app_subtitle, badge_text, app_version, launch_btn_text, clean_btn_text, accent_color, notice_text, maintenance, maintenance_msg, pak_loads_remote_lua, updated_at) VALUES (1, 'WOLF VIP LAUNCHER', 'Shizuku Loader • PUBG Mobile 4.7', 'WOLF', 'V9.4', 'تفعيل الملفات وتشغيل PUBG', 'تنظيف وإرجاع اللعبة رسمي', '#A78BFA', '', 0, '', 1, datetime('now'))`,
+  `INSERT OR IGNORE INTO launcher_ui_config (id, app_title, app_subtitle, badge_text, app_version, launch_btn_text, clean_btn_text, setup_btn_text, accent_color, notice_text, maintenance, maintenance_msg, shizuku_auto_prompt, edition_versions, pak_loads_remote_lua, updated_at) VALUES (1, 'WOLF VIP', 'WOLF CONFIG', 'WOLF', '4.7.2', 'تشغيل', 'إيقاف', 'Install & Activate', '#D4AF37', '', 0, '', 1, '{}', 0, datetime('now'))`,
 ];
 
 let schemaReady = false;

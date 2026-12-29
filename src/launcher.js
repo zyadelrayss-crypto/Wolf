@@ -42,33 +42,69 @@ async function isCdnAuthorized(request, env, url) {
   return timingSafeEq(sigStr, expectedSig);
 }
 
+let uiColsEnsured = false;
+
+async function ensureUiColumns(db) {
+  if (uiColsEnsured) return;
+  try {
+    const cols = await dbAll(db, "PRAGMA table_info(`launcher_ui_config`)");
+    const names = new Set(cols.map((c) => String(c.name || "")));
+    if (!names.has("setup_btn_text")) {
+      await dbRun(db, "ALTER TABLE `launcher_ui_config` ADD COLUMN `setup_btn_text` TEXT NOT NULL DEFAULT 'Install & Activate'");
+    }
+    if (!names.has("shizuku_auto_prompt")) {
+      await dbRun(db, "ALTER TABLE `launcher_ui_config` ADD COLUMN `shizuku_auto_prompt` INTEGER NOT NULL DEFAULT 1");
+    }
+    if (!names.has("edition_versions")) {
+      await dbRun(db, "ALTER TABLE `launcher_ui_config` ADD COLUMN `edition_versions` TEXT NOT NULL DEFAULT '{}'");
+    }
+  } catch (_) {}
+  uiColsEnsured = true;
+}
+
+function parseEditionVersions(raw) {
+  try {
+    const obj = JSON.parse(String(raw || "{}"));
+    return obj && typeof obj === "object" && !Array.isArray(obj) ? obj : {};
+  } catch (_) {
+    return {};
+  }
+}
+
 async function getUiConfig(db) {
+  await ensureUiColumns(db);
   const row = await dbOne(db, "SELECT * FROM `launcher_ui_config` WHERE `id` = 1");
   if (row) {
     return {
       app_title: String(row.app_title || "WOLF VIP"),
-      app_subtitle: String(row.app_subtitle || "WOLF VIP LOADER • PUBG Mobile 4.7"),
+      app_subtitle: String(row.app_subtitle || "WOLF CONFIG"),
       badge_text: String(row.badge_text || "WOLF"),
-      app_version: String(row.app_version || "4.7.1"),
+      app_version: String(row.app_version || "4.7.2"),
       launch_btn_text: String(row.launch_btn_text || "تشغيل"),
       clean_btn_text: String(row.clean_btn_text || "إيقاف"),
+      setup_btn_text: String(row.setup_btn_text || "Install & Activate"),
       accent_color: String(row.accent_color || "#D4AF37"),
       notice_text: String(row.notice_text || ""),
       maintenance: Number(row.maintenance) === 1,
       maintenance_msg: String(row.maintenance_msg || ""),
+      shizuku_auto_prompt: row.shizuku_auto_prompt === undefined || row.shizuku_auto_prompt === null ? true : Number(row.shizuku_auto_prompt) === 1,
+      edition_versions: parseEditionVersions(row.edition_versions),
     };
   }
   return {
     app_title: "WOLF VIP",
-    app_subtitle: "WOLF VIP LOADER • PUBG Mobile 4.7",
+    app_subtitle: "WOLF CONFIG",
     badge_text: "WOLF",
-    app_version: "4.7.1",
+    app_version: "4.7.2",
     launch_btn_text: "تشغيل",
     clean_btn_text: "إيقاف",
+    setup_btn_text: "Install & Activate",
     accent_color: "#D4AF37",
     notice_text: "",
     maintenance: false,
     maintenance_msg: "",
+    shizuku_auto_prompt: true,
+    edition_versions: {},
   };
 }
 
@@ -331,52 +367,74 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
     };
 
     if (pathname === "/admin/launcher/ui") {
+      await ensureUiColumns(env.DB);
+      const UI_EDITION_KEYS = [
+        ["com.tencent.ig", "Global"],
+        ["com.pubg.krmobile", "Korea (KR)"],
+        ["com.pubg.imobile", "BGMI"],
+        ["com.vng.pubgmobile", "VNG"],
+        ["com.rekoo.pubgm", "Taiwan (TW)"],
+      ];
       if (method === "POST") {
         const { fields } = await parseBody(request);
         const now = nowSql();
+        const edVers = {};
+        for (const [pkg] of UI_EDITION_KEYS) {
+          const v = String(fields[`ver_${pkg}`] || "").trim();
+          if (v) edVers[pkg] = v;
+        }
         await dbRun(
           env.DB,
-          `INSERT INTO launcher_ui_config (id,app_title,app_subtitle,badge_text,app_version,launch_btn_text,clean_btn_text,accent_color,notice_text,maintenance,maintenance_msg,pak_loads_remote_lua,updated_at)
-           VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?)
+          `INSERT INTO launcher_ui_config (id,app_title,app_subtitle,badge_text,app_version,launch_btn_text,clean_btn_text,setup_btn_text,accent_color,notice_text,maintenance,maintenance_msg,shizuku_auto_prompt,edition_versions,pak_loads_remote_lua,updated_at)
+           VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
            ON CONFLICT(id) DO UPDATE SET app_title=excluded.app_title,app_subtitle=excluded.app_subtitle,badge_text=excluded.badge_text,app_version=excluded.app_version,
-           launch_btn_text=excluded.launch_btn_text,clean_btn_text=excluded.clean_btn_text,accent_color=excluded.accent_color,notice_text=excluded.notice_text,
-           maintenance=excluded.maintenance,maintenance_msg=excluded.maintenance_msg,pak_loads_remote_lua=excluded.pak_loads_remote_lua,updated_at=excluded.updated_at`,
+           launch_btn_text=excluded.launch_btn_text,clean_btn_text=excluded.clean_btn_text,setup_btn_text=excluded.setup_btn_text,accent_color=excluded.accent_color,notice_text=excluded.notice_text,
+           maintenance=excluded.maintenance,maintenance_msg=excluded.maintenance_msg,shizuku_auto_prompt=excluded.shizuku_auto_prompt,edition_versions=excluded.edition_versions,pak_loads_remote_lua=excluded.pak_loads_remote_lua,updated_at=excluded.updated_at`,
           [
-            String(fields.app_title || "WOLF VIP LAUNCHER"),
-            String(fields.app_subtitle || ""),
+            String(fields.app_title || "WOLF VIP"),
+            String(fields.app_subtitle || "WOLF CONFIG"),
             String(fields.badge_text || "WOLF"),
-            String(fields.app_version || "V9.4"),
-            String(fields.launch_btn_text || "تفعيل الملفات وتشغيل PUBG"),
-            String(fields.clean_btn_text || "تنظيف وإرجاع اللعبة رسمي"),
-            String(fields.accent_color || "#A78BFA"),
+            String(fields.app_version || "4.7.2"),
+            String(fields.launch_btn_text || "تشغيل"),
+            String(fields.clean_btn_text || "إيقاف"),
+            String(fields.setup_btn_text || "Install & Activate"),
+            String(fields.accent_color || "#D4AF37"),
             String(fields.notice_text || ""),
             fields.maintenance === "1" || fields.maintenance === "on" ? 1 : 0,
             String(fields.maintenance_msg || ""),
-            fields.pak_loads_remote_lua === "0" ? 0 : 1,
+            fields.shizuku_auto_prompt === "1" || fields.shizuku_auto_prompt === "on" ? 1 : 0,
+            JSON.stringify(edVers),
+            0,
             now,
           ]
         );
         return redirectResp("/admin/launcher/ui", [flashCookie("success", "Launcher UI saved!", isSecure)]);
       }
       const ui = await getUiConfig(env.DB);
+      const edInputs = UI_EDITION_KEYS.map(([pkg, label]) => `
+        <div class="col-md-4"><label class="form-label">${esc(label)} Version</label><input class="form-control" name="ver_${esc(pkg)}" value="${esc((ui.edition_versions && ui.edition_versions[pkg]) || "")}" placeholder="${esc(ui.app_version)} (default)"></div>
+      `).join("");
       return finishHtml(renderLayout({
         title: "Launcher UI",
         brand,
         user,
         currentPath: pathname,
         flash,
-        content: `<div class="card"><div class="card-header">Launcher UI Config</div><div class="card-body">
+        content: `<div class="card"><div class="card-header">Launcher UI &amp; Versions Config</div><div class="card-body">
           <form method="POST" action="/admin/launcher/ui"><div class="row g-3">
             <div class="col-md-4"><label class="form-label">App Title</label><input class="form-control" name="app_title" value="${esc(ui.app_title)}"></div>
             <div class="col-md-4"><label class="form-label">Subtitle</label><input class="form-control" name="app_subtitle" value="${esc(ui.app_subtitle)}"></div>
             <div class="col-md-2"><label class="form-label">Badge</label><input class="form-control" name="badge_text" value="${esc(ui.badge_text)}"></div>
-            <div class="col-md-2"><label class="form-label">Version</label><input class="form-control" name="app_version" value="${esc(ui.app_version)}"></div>
-            <div class="col-md-5"><label class="form-label">Launch Button</label><input class="form-control" name="launch_btn_text" value="${esc(ui.launch_btn_text)}"></div>
-            <div class="col-md-5"><label class="form-label">Clean Button</label><input class="form-control" name="clean_btn_text" value="${esc(ui.clean_btn_text)}"></div>
-            <div class="col-md-2"><label class="form-label">Accent</label><input class="form-control" name="accent_color" value="${esc(ui.accent_color)}"></div>
+            <div class="col-md-2"><label class="form-label">Default Version</label><input class="form-control" name="app_version" value="${esc(ui.app_version)}"></div>
+            <div class="col-md-3"><label class="form-label">Launch Button</label><input class="form-control" name="launch_btn_text" value="${esc(ui.launch_btn_text)}"></div>
+            <div class="col-md-3"><label class="form-label">Clean / Stop Button</label><input class="form-control" name="clean_btn_text" value="${esc(ui.clean_btn_text)}"></div>
+            <div class="col-md-4"><label class="form-label">Setup &amp; Activate Button (EN)</label><input class="form-control" name="setup_btn_text" value="${esc(ui.setup_btn_text)}"></div>
+            <div class="col-md-2"><label class="form-label">Accent Color</label><input class="form-control" name="accent_color" value="${esc(ui.accent_color)}"></div>
+            ${edInputs}
             <div class="col-12"><label class="form-label">Notice Banner</label><textarea class="form-control" name="notice_text" rows="2">${esc(ui.notice_text)}</textarea></div>
-            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="maintenance" value="1" ${ui.maintenance ? "checked" : ""}><label class="form-check-label">Launcher Maintenance</label></div></div>
-            <div class="col-md-8"><input class="form-control" name="maintenance_msg" value="${esc(ui.maintenance_msg)}" placeholder="Maintenance message"></div>
+            <div class="col-md-4"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="shizuku_auto_prompt" value="1" ${ui.shizuku_auto_prompt ? "checked" : ""}><label class="form-check-label">Auto Request Shizuku Permission</label></div></div>
+            <div class="col-md-3"><div class="form-check form-switch"><input class="form-check-input" type="checkbox" name="maintenance" value="1" ${ui.maintenance ? "checked" : ""}><label class="form-check-label">Launcher Maintenance</label></div></div>
+            <div class="col-md-5"><input class="form-control" name="maintenance_msg" value="${esc(ui.maintenance_msg)}" placeholder="Maintenance message"></div>
           </div><button class="btn btn-light fw-bold rounded-pill px-4 mt-3" style="color:#4c1d95;">Save UI Config</button></form>
         </div></div>`,
       }));
