@@ -11,7 +11,7 @@ export const EDITIONS = {
   "com.pubg.imobile": "BGMI (الهندية)",
 };
 
-const LOADER_KINDS = new Set(["dex", "so", "daemon", "apk"]);
+const LOADER_KINDS = new Set(["dex", "so", "daemon", "daemon_flash", "apk"]);
 const DEFAULT_CDN_TOKEN = "wolf_cdn_token_2026_3d69923dbfc25c6a00df";
 const MAX_SINGLE_KV_BYTES = 24 * 1024 * 1024;
 const KV_CACHE_TTL_SEC = 86400;
@@ -298,6 +298,7 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
       dex: byKind.dex ? buildManifestItem(origin, byKind.dex) : null,
       so: byKind.so ? buildManifestItem(origin, byKind.so) : null,
       daemon: byKind.daemon ? buildManifestItem(origin, byKind.daemon) : null,
+      daemon_flash: byKind.daemon_flash ? buildManifestItem(origin, byKind.daemon_flash) : null,
       apk: byKind.apk ? buildManifestItem(origin, byKind.apk) : null,
       ui: uiCfg,
       vault: [],
@@ -326,11 +327,30 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
       };
     });
 
+    if (byKind.daemon_flash && !out.vault.some((v) => v.target_filename === "socu64_flash")) {
+      const dfItem = buildManifestItem(origin, byKind.daemon_flash);
+      out.vault.push({
+        id: 9001,
+        slug: "socu64_flash",
+        title: "Flash Daemon (socu64_flash)",
+        description: "PUBG Flash 4.7.0.21834 daemon",
+        target_filename: "socu64_flash",
+        target_location: "libs",
+        edition: "all",
+        inherited: false,
+        version: 1,
+        size: dfItem.size,
+        sha256: dfItem.sha256,
+        updated_at: dfItem.updated_at,
+        url: dfItem.url,
+      });
+    }
+
     return jsonResp(out, 200, { "Cache-Control": "public, max-age=30, must-revalidate" });
   }
 
   // 4) Download endpoints (/launcher/download/:kind & /launcher/vault/:slug)
-  const dlMatch = pathname.match(/^\/launcher\/download\/(dex|so|daemon|apk)$/);
+  const dlMatch = pathname.match(/^\/launcher\/download\/(dex|so|daemon|daemon_flash|apk)$/);
   if (dlMatch) {
     const kind = dlMatch[1];
     const row = await dbOne(env.DB, "SELECT * FROM `launcher_files` WHERE `kind`=? ORDER BY `updated_at` DESC LIMIT 1", [kind]);
@@ -543,7 +563,7 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
       const f = formData ? formData.get("file") : null;
       if (LOADER_KINDS.has(kind) && f && typeof f !== "string") {
         const ed = normalizeEdition();
-        const defaultName = kind === "dex" ? "plugin.dex" : kind === "so" ? "libayan.so" : kind === "daemon" ? "socu64" : "WOLF-update.apk";
+        const defaultName = kind === "dex" ? "plugin.dex" : kind === "so" ? "libayan.so" : kind === "daemon" ? "socu64" : kind === "daemon_flash" ? "socu64_flash" : "WOLF-update.apk";
         const fname = sanitizeFilename(f.name || defaultName);
         const buf = await f.arrayBuffer();
         const sha = await sha256Hex(buf);
@@ -599,7 +619,7 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
           <div class="col-md-6"><div class="card"><div class="card-header">Upload Loader File (DEX / .so / Daemon / OTA APK)</div><div class="card-body">
             <form method="POST" action="/admin/launcher" enctype="multipart/form-data">
               <div class="row g-2 mb-2">
-                <div class="col-6"><select id="kindSel" class="form-select" name="kind"><option value="dex">DEX (plugin.dex)</option><option value="so">Native Lib (libayan.so)</option><option value="daemon">Daemon (socu64)</option><option value="apk">OTA APK (WOLF.apk)</option></select></div>
+                <div class="col-6"><select id="kindSel" class="form-select" name="kind"><option value="dex">DEX (plugin.dex)</option><option value="so">Native Lib (libayan.so)</option><option value="daemon">Daemon (socu64)</option><option value="daemon_flash">Flash Daemon (socu64_flash)</option><option value="apk">OTA APK (WOLF.apk)</option></select></div>
                 <div class="col-3"><input id="vcInput" class="form-control" name="version_code" type="number" placeholder="vc (471)" style="display:none;"></div>
                 <div class="col-3"><input id="vnInput" class="form-control" name="version_name" placeholder="4.7.1" style="display:none;"></div>
               </div>
@@ -638,6 +658,7 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
             for(var f of files){
               if(f.name.endsWith(".dex")) matched.push({kind:"dex", file:f});
               else if(f.name === "libayan.so" || f.name.endsWith(".so")) matched.push({kind:"so", file:f});
+              else if(f.name === "socu64_flash") matched.push({kind:"daemon_flash", file:f});
               else if(f.name === "socu64") matched.push({kind:"daemon", file:f});
             }
             log.innerHTML += "Matched " + matched.length + " files...<br>";
