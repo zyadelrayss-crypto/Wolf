@@ -11,14 +11,13 @@ export const EDITIONS = {
   "com.pubg.imobile": "BGMI (الهندية)",
 };
 
+const LOADER_KINDS = new Set(["dex", "so", "daemon", "apk"]);
 const DEFAULT_CDN_TOKEN = "wolf_cdn_token_2026_3d69923dbfc25c6a00df";
 const MAX_SINGLE_KV_BYTES = 24 * 1024 * 1024;
 const KV_CACHE_TTL_SEC = 86400;
 
-function normalizeEdition(kind, ed) {
-  if (kind !== "pak" && kind !== "pak32" && kind !== "lua") return "";
-  const clean = String(ed || "").trim();
-  return EDITIONS[clean] ? clean : "com.tencent.ig";
+function normalizeEdition() {
+  return "";
 }
 
 function sanitizeFilename(raw) {
@@ -47,42 +46,37 @@ async function getUiConfig(db) {
   const row = await dbOne(db, "SELECT * FROM `launcher_ui_config` WHERE `id` = 1");
   if (row) {
     return {
-      app_title: String(row.app_title || "WOLF VIP LAUNCHER"),
-      app_subtitle: String(row.app_subtitle || "Shizuku Loader • PUBG Mobile 4.7"),
+      app_title: String(row.app_title || "WOLF VIP"),
+      app_subtitle: String(row.app_subtitle || "WOLF VIP LOADER • PUBG Mobile 4.7"),
       badge_text: String(row.badge_text || "WOLF"),
-      app_version: String(row.app_version || "V9.4"),
-      launch_btn_text: String(row.launch_btn_text || "تفعيل الملفات وتشغيل PUBG"),
-      clean_btn_text: String(row.clean_btn_text || "تنظيف وإرجاع اللعبة رسمي"),
-      accent_color: String(row.accent_color || "#A78BFA"),
+      app_version: String(row.app_version || "4.7.1"),
+      launch_btn_text: String(row.launch_btn_text || "تشغيل"),
+      clean_btn_text: String(row.clean_btn_text || "إيقاف"),
+      accent_color: String(row.accent_color || "#D4AF37"),
       notice_text: String(row.notice_text || ""),
       maintenance: Number(row.maintenance) === 1,
       maintenance_msg: String(row.maintenance_msg || ""),
-      pak_loads_remote_lua: row.pak_loads_remote_lua === undefined || Number(row.pak_loads_remote_lua) === 1,
     };
   }
   return {
-    app_title: "WOLF VIP LAUNCHER",
-    app_subtitle: "Shizuku Loader • PUBG Mobile 4.7",
+    app_title: "WOLF VIP",
+    app_subtitle: "WOLF VIP LOADER • PUBG Mobile 4.7",
     badge_text: "WOLF",
-    app_version: "V9.4",
-    launch_btn_text: "تفعيل الملفات وتشغيل PUBG",
-    clean_btn_text: "تنظيف وإرجاع اللعبة رسمي",
-    accent_color: "#A78BFA",
+    app_version: "4.7.1",
+    launch_btn_text: "تشغيل",
+    clean_btn_text: "إيقاف",
+    accent_color: "#D4AF37",
     notice_text: "",
     maintenance: false,
     maintenance_msg: "",
-    pak_loads_remote_lua: true,
   };
 }
 
-function buildManifestItem(origin, r, editionKey, inherited = null) {
+function buildManifestItem(origin, r) {
   const extUrl = String(r.external_url || "").trim();
   let url = extUrl;
   if (!/^https?:\/\//i.test(url)) {
     url = `${origin}/launcher/download/${r.kind}`;
-    if ((r.kind === "pak" || r.kind === "pak32" || r.kind === "lua") && editionKey) {
-      url += `?edition=${encodeURIComponent(editionKey)}`;
-    }
   }
   const item = {
     name: r.file_name,
@@ -94,10 +88,6 @@ function buildManifestItem(origin, r, editionKey, inherited = null) {
   if (r.kind === "apk") {
     item.version_code = Number(r.version_code || 0);
     item.version_name = String(r.version_name || "");
-  }
-  if (inherited !== null) {
-    item.edition = editionKey;
-    item.inherited = inherited;
   }
   return item;
 }
@@ -255,40 +245,27 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
     return new Response("File not found.", { status: 404 });
   }
 
-  // 3) Public Launcher Manifest (/launcher/manifest)
+  // 3) Public Launcher Manifest (/launcher/manifest) — Loader DEX + .so + Daemon + OTA APK + Vault
   if (pathname === "/launcher/manifest") {
     const rows = await dbAll(env.DB, "SELECT * FROM `launcher_files`");
-    const byKey = { dex: {}, pak: {}, pak32: {}, lua: {}, apk: {} };
+    const byKind = {};
     for (const r of rows) {
-      if (!byKey[r.kind]) continue;
-      const ed = normalizeEdition(r.kind, r.edition);
-      byKey[r.kind][ed] = r;
+      if (!LOADER_KINDS.has(r.kind)) continue;
+      if (!byKind[r.kind] || r.edition === "") {
+        byKind[r.kind] = r;
+      }
     }
     const uiCfg = await getUiConfig(env.DB);
-    const pakLoadsRemoteLua = Boolean(uiCfg.pak_loads_remote_lua);
 
     const out = {
       status: true,
-      dex: byKey.dex[""] ? buildManifestItem(origin, byKey.dex[""], "") : null,
-      pak: byKey.pak["com.tencent.ig"] ? buildManifestItem(origin, byKey.pak["com.tencent.ig"], "com.tencent.ig") : null,
-      pak32: byKey.pak32["com.tencent.ig"] ? buildManifestItem(origin, byKey.pak32["com.tencent.ig"], "com.tencent.ig") : null,
-      lua: !pakLoadsRemoteLua && byKey.lua["com.tencent.ig"] ? buildManifestItem(origin, byKey.lua["com.tencent.ig"], "com.tencent.ig") : null,
-      apk: byKey.apk[""] ? buildManifestItem(origin, byKey.apk[""], "") : null,
-      editions: {},
+      dex: byKind.dex ? buildManifestItem(origin, byKind.dex) : null,
+      so: byKind.so ? buildManifestItem(origin, byKind.so) : null,
+      daemon: byKind.daemon ? buildManifestItem(origin, byKind.daemon) : null,
+      apk: byKind.apk ? buildManifestItem(origin, byKind.apk) : null,
       ui: uiCfg,
       vault: [],
     };
-
-    for (const pkg of Object.keys(EDITIONS)) {
-      const pakRow = byKey.pak[pkg] || byKey.pak["com.tencent.ig"] || null;
-      const pak32Row = byKey.pak32[pkg] || byKey.pak32["com.tencent.ig"] || null;
-      const luaRow = !pakLoadsRemoteLua ? (byKey.lua[pkg] || byKey.lua["com.tencent.ig"] || null) : null;
-      out.editions[pkg] = {
-        pak: pakRow ? buildManifestItem(origin, pakRow, byKey.pak[pkg] ? pkg : "com.tencent.ig", !byKey.pak[pkg]) : null,
-        pak32: pak32Row ? buildManifestItem(origin, pak32Row, byKey.pak32[pkg] ? pkg : "com.tencent.ig", !byKey.pak32[pkg]) : null,
-        lua: luaRow ? buildManifestItem(origin, luaRow, byKey.lua[pkg] ? pkg : "com.tencent.ig", !byKey.lua[pkg]) : null,
-      };
-    }
 
     const vRows = await dbAll(env.DB, "SELECT * FROM `launcher_vault` WHERE `is_active` = 1 ORDER BY `sort_order` ASC, `id` ASC");
     out.vault = vRows.map((vr) => {
@@ -302,7 +279,7 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
         title: String(vr.title),
         description: String(vr.description || ""),
         target_filename: String(vr.target_filename),
-        target_location: String(vr.target_location || "paks"),
+        target_location: String(vr.target_location || "libs"),
         edition: String(vr.edition || "all"),
         inherited: false,
         version: Number(vr.version || 1),
@@ -317,19 +294,10 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
   }
 
   // 4) Download endpoints (/launcher/download/:kind & /launcher/vault/:slug)
-  const dlMatch = pathname.match(/^\/launcher\/download\/(pak|pak32|lua|apk|dex)$/);
+  const dlMatch = pathname.match(/^\/launcher\/download\/(dex|so|daemon|apk)$/);
   if (dlMatch) {
     const kind = dlMatch[1];
-    let rawEd = url.searchParams.get("edition") || "";
-    if (!rawEd && method === "POST") {
-      const { fields } = await parseBody(request);
-      rawEd = fields.edition || "";
-    }
-    const ed = normalizeEdition(kind, rawEd);
-    let row = await dbOne(env.DB, "SELECT * FROM `launcher_files` WHERE `kind`=? AND `edition`=? LIMIT 1", [kind, ed]);
-    if (!row && ed && ed !== "com.tencent.ig") {
-      row = await dbOne(env.DB, "SELECT * FROM `launcher_files` WHERE `kind`=? AND `edition`='com.tencent.ig' LIMIT 1", [kind]);
-    }
+    const row = await dbOne(env.DB, "SELECT * FROM `launcher_files` WHERE `kind`=? ORDER BY `updated_at` DESC LIMIT 1", [kind]);
     if (!row) return new Response("No file configured", { status: 404 });
     const extUrl = String(row.external_url || "").trim();
     if (/^https?:\/\//i.test(extUrl)) return redirectResp(extUrl);
@@ -482,12 +450,16 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
     if (method === "POST") {
       const { fields, formData } = await parseBody(request);
       const now = nowSql();
+      if (fields.action === "delete_file" && fields.id) {
+        await dbRun(env.DB, "DELETE FROM `launcher_files` WHERE `id` = ?", [Number(fields.id)]);
+        return redirectResp("/admin/launcher", [flashCookie("success", "Removed file entry.", isSecure)]);
+      }
       if (fields.action === "register_cdn") {
         const kind = String(fields.kind || "");
-        if (!["dex", "pak", "pak32", "lua", "apk"].includes(kind)) {
+        if (!LOADER_KINDS.has(kind)) {
           return jsonResp({ ok: false, error: "Invalid kind" }, 400);
         }
-        const ed = normalizeEdition(kind, fields.edition);
+        const ed = normalizeEdition();
         const fname = sanitizeFilename(fields.file_name || "file.bin");
         const fsize = Number(fields.file_size || 0);
         const sha = String(fields.sha256 || "").toLowerCase().trim();
@@ -503,25 +475,21 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
         return jsonResp({ ok: true, kind, edition: ed, sha256: sha });
       }
       if (fields.action === "update_version") {
-        const ver = String(fields.app_version || "V9.4").trim();
+        const ver = String(fields.app_version || "4.7.1").trim();
         await dbRun(env.DB, "UPDATE `launcher_ui_config` SET `app_version`=?, `updated_at`=? WHERE `id`=1", [ver, now]);
         return redirectResp("/admin/launcher", [flashCookie("success", `Version updated to ${esc(ver)}`, isSecure)]);
-      }
-      if (fields.action === "toggle_remote_lua") {
-        const val = Number(fields.pak_loads_remote_lua) === 1 ? 1 : 0;
-        await dbRun(env.DB, "UPDATE `launcher_ui_config` SET `pak_loads_remote_lua`=?, `updated_at`=? WHERE `id`=1", [val, now]);
-        return redirectResp("/admin/launcher", [flashCookie("success", `Remote Lua mode set to ${val}`, isSecure)]);
       }
       // Direct form upload to KV
       const kind = String(fields.kind || "");
       const f = formData ? formData.get("file") : null;
-      if (["dex", "pak", "pak32", "lua", "apk"].includes(kind) && f && typeof f !== "string") {
-        const ed = normalizeEdition(kind, fields.edition);
-        const fname = sanitizeFilename(f.name || `${kind}.bin`);
+      if (LOADER_KINDS.has(kind) && f && typeof f !== "string") {
+        const ed = normalizeEdition();
+        const defaultName = kind === "dex" ? "plugin.dex" : kind === "so" ? "libayan.so" : kind === "daemon" ? "socu64" : "WOLF-update.apk";
+        const fname = sanitizeFilename(f.name || defaultName);
         const buf = await f.arrayBuffer();
         const sha = await sha256Hex(buf);
         if (buf.byteLength <= MAX_SINGLE_KV_BYTES) {
-          await env.CDN_FILES.put(`bin:${sha}`, buf, { metadata: { name: fname, size: buf.byteLength, contentType: fname.endsWith(".lua") ? "text/plain; charset=utf-8" : "application/octet-stream", updatedAt: now } });
+          await env.CDN_FILES.put(`bin:${sha}`, buf, { metadata: { name: fname, size: buf.byteLength, contentType: "application/octet-stream", updatedAt: now } });
         } else {
           const partSize = 16 * 1024 * 1024;
           const parts = [];
@@ -541,76 +509,77 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
            sha256=excluded.sha256,version_code=excluded.version_code,version_name=excluded.version_name,external_url=excluded.external_url,updated_at=excluded.updated_at`,
           [kind, ed, fname, fname, buf.byteLength, sha, Number(fields.version_code || 0), String(fields.version_name || ""), fileUrl, now]
         );
-        return redirectResp("/admin/launcher", [flashCookie("success", `Uploaded ${esc(fname)} (${kind}${ed ? ` / ${ed}` : ""}) -> KV CDN!`, isSecure)]);
+        return redirectResp("/admin/launcher", [flashCookie("success", `Uploaded ${esc(fname)} (${kind.toUpperCase()}) -> KV CDN!`, isSecure)]);
       }
     }
 
-    const [files, ui] = await Promise.all([
+    const [allFiles, ui] = await Promise.all([
       dbAll(env.DB, "SELECT * FROM `launcher_files` ORDER BY `kind` ASC, `edition` ASC"),
       getUiConfig(env.DB),
     ]);
+    const files = allFiles.filter((r) => LOADER_KINDS.has(r.kind));
     const expSec = Math.floor(Date.now() / 1000) + 1800;
     const sigHex = await hmacSha256Hex(getCdnToken(env), `wolf-cdn|${expSec}`);
     const fileRows = files.map((r) => `<tr>
       <td><span class="badge bg-info text-dark">${esc(r.kind.toUpperCase())}</span></td>
-      <td>${esc(r.edition || "Global App")}</td>
-      <td>${esc(r.file_name)}</td>
+      <td>${esc(r.file_name)}${r.kind === "apk" && r.version_code ? ` <span class="badge bg-warning text-dark">vc ${Number(r.version_code)}</span>` : ""}</td>
       <td>${(Number(r.file_size)/1024).toFixed(1)} KB</td>
       <td><code>${esc(String(r.sha256).slice(0, 14))}</code></td>
       <td><small>${esc(r.updated_at)}</small></td>
-    </tr>`).join("") || `<tr><td colspan="6" class="text-center text-white-50">No files uploaded yet.</td></tr>`;
+      <td><form method="POST" action="/admin/launcher" class="d-inline"><input type="hidden" name="action" value="delete_file"><input type="hidden" name="id" value="${r.id}"><button class="btn btn-sm btn-outline-danger">Del</button></form></td>
+    </tr>`).join("") || `<tr><td colspan="6" class="text-center text-white-50">No DEX / .so files uploaded yet.</td></tr>`;
 
     return finishHtml(renderLayout({
-      title: "Launcher & CDN",
+      title: "Loader DEX & .SO CDN",
       brand,
       user,
       currentPath: pathname,
       flash,
       content: `
         <div class="row g-3 mb-3">
-          <div class="col-md-6"><div class="card"><div class="card-header">Upload Single File (APK / DEX / PAK 64 / PAK 32 / Lua)</div><div class="card-body">
+          <div class="col-md-6"><div class="card"><div class="card-header">Upload Loader File (DEX / .so / Daemon / OTA APK)</div><div class="card-body">
             <form method="POST" action="/admin/launcher" enctype="multipart/form-data">
               <div class="row g-2 mb-2">
-                <div class="col-6"><select class="form-select" name="kind"><option value="dex">DEX (plugin.dex)</option><option value="pak">PAK 64-bit</option><option value="pak32">PAK 32-bit</option><option value="lua">Lua (WolF.lua / ZeZoMR.lua)</option><option value="apk">APK</option></select></div>
-                <div class="col-6"><select class="form-select" name="edition"><option value="">Global App (DEX/APK)</option>${Object.entries(EDITIONS).map(([k,v])=>`<option value="${k}">${esc(v)}</option>`).join("")}</select></div>
+                <div class="col-6"><select id="kindSel" class="form-select" name="kind"><option value="dex">DEX (plugin.dex)</option><option value="so">Native Lib (libayan.so)</option><option value="daemon">Daemon (socu64)</option><option value="apk">OTA APK (WOLF.apk)</option></select></div>
+                <div class="col-3"><input id="vcInput" class="form-control" name="version_code" type="number" placeholder="vc (471)" style="display:none;"></div>
+                <div class="col-3"><input id="vnInput" class="form-control" name="version_name" placeholder="4.7.1" style="display:none;"></div>
               </div>
               <input class="form-control mb-2" type="file" name="file" required>
               <button class="btn btn-light fw-bold w-100 rounded-pill" style="color:#4c1d95;">Upload to Cloudflare KV &amp; Set Live</button>
             </form>
           </div></div></div>
-          <div class="col-md-6"><div class="card"><div class="card-header">Auto Folder Upload (UPLOAD_READY) &amp; OTA</div><div class="card-body">
+          <div class="col-md-6"><div class="card"><div class="card-header">Batch Sync (plugin.dex + libayan.so + socu64)</div><div class="card-body">
             <form method="POST" action="/admin/launcher" class="d-flex gap-2 mb-3">
               <input type="hidden" name="action" value="update_version">
               <input class="form-control" name="app_version" value="${esc(ui.app_version)}">
               <button class="btn btn-warning fw-bold text-nowrap">Save Version</button>
             </form>
-            <input type="file" id="folderPick" webkitdirectory directory multiple class="form-control mb-2">
-            <button id="btnFolderSync" type="button" class="btn btn-info fw-bold w-100 rounded-pill">Sync Selected UPLOAD_READY Folder</button>
+            <input type="file" id="hotfixPick" multiple class="form-control mb-2" accept=".dex,.so,*">
+            <button id="btnHotfixSync" type="button" class="btn btn-info fw-bold w-100 rounded-pill">Sync Selected DEX / .so / socu64</button>
             <div id="syncLog" class="small text-white-50 mt-2" style="max-height:110px;overflow:auto;"></div>
           </div></div></div>
         </div>
-        <div class="card"><div class="card-header d-flex justify-content-between"><span>Registered Files (${files.length})</span><a href="/launcher/manifest" target="_blank" class="btn btn-sm btn-outline-light">View JSON Manifest</a></div>
-          <div class="card-body table-responsive p-0"><table class="table table-sm mb-0"><thead><tr><th>Kind</th><th>Edition</th><th>File</th><th>Size</th><th>SHA256</th><th>Updated</th></tr></thead><tbody>${fileRows}</tbody></table></div>
+        <div class="card"><div class="card-header d-flex justify-content-between"><span>Active Loader Files (${files.length})</span><a href="/launcher/manifest" target="_blank" class="btn btn-sm btn-outline-light">View JSON Manifest</a></div>
+          <div class="card-body table-responsive p-0"><table class="table table-sm mb-0"><thead><tr><th>Kind</th><th>File</th><th>Size</th><th>SHA256</th><th>Updated</th><th></th></tr></thead><tbody>${fileRows}</tbody></table></div>
         </div>
         <script>
         (function(){
-          var eds = {"01_Global_":"com.tencent.ig","02_Flash_":"com.tencent.igfit","03_KR_":"com.pubg.krmobile","04_VN_":"com.vng.pubgmobile","05_TW_":"com.rekoo.pubgmobile","06_BGMI_":"com.pubg.imobile"};
-          function detectEd(p){ for(var k in eds){ if(p.indexOf(k)!==-1) return eds[k]; } return ""; }
+          var ks = document.getElementById("kindSel"), vc = document.getElementById("vcInput"), vn = document.getElementById("vnInput");
+          function syncApkFields(){ var show = ks.value === "apk"; vc.style.display = show ? "" : "none"; vn.style.display = show ? "" : "none"; }
+          ks.addEventListener("change", syncApkFields); syncApkFields();
           async function shaHex(buf){
             var d = await crypto.subtle.digest("SHA-256", buf);
             return Array.from(new Uint8Array(d)).map(b=>b.toString(16).padStart(2,"0")).join("");
           }
-          document.getElementById("btnFolderSync").addEventListener("click", async function(){
-            var files = Array.from(document.getElementById("folderPick").files || []);
+          document.getElementById("btnHotfixSync").addEventListener("click", async function(){
+            var files = Array.from(document.getElementById("hotfixPick").files || []);
             var log = document.getElementById("syncLog");
             log.innerHTML = "";
             var matched = [];
             for(var f of files){
-              var p = (f.webkitRelativePath || f.name).replace(/\\\\/g,"/");
-              if(p.endsWith("/plugin.dex") || p==="plugin.dex") matched.push({kind:"dex", ed:"", file:f});
-              else if(p.indexOf("1_PAK_EDITIONS/32bit/")!==-1 && f.name.endsWith(".pak")){ var ed=detectEd(p); if(ed) matched.push({kind:"pak32",ed:ed,file:f}); }
-              else if(p.indexOf("1_PAK_EDITIONS/")!==-1 && p.indexOf("/32bit/")===-1 && f.name.endsWith(".pak")){ var ed=detectEd(p); if(ed) matched.push({kind:"pak",ed:ed,file:f}); }
-              else if(p.indexOf("2_LUA_EDITIONS/")!==-1 && f.name.endsWith(".lua")){ var ed=detectEd(p); if(ed) matched.push({kind:"lua",ed:ed,file:f}); }
+              if(f.name.endsWith(".dex")) matched.push({kind:"dex", file:f});
+              else if(f.name === "libayan.so" || f.name.endsWith(".so")) matched.push({kind:"so", file:f});
+              else if(f.name === "socu64") matched.push({kind:"daemon", file:f});
             }
             log.innerHTML += "Matched " + matched.length + " files...<br>";
             for(var m of matched){
@@ -618,10 +587,10 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
               var sha = await shaHex(buf);
               var up = await fetch("/upload?name="+encodeURIComponent(m.file.name)+"&sha="+sha+"&exp=${expSec}&sig=${sigHex}", {method:"PUT", body:buf});
               var upJ = await up.json();
-              if(!upJ.ok){ log.innerHTML += "ERR "+m.kind+" "+m.ed+"<br>"; continue; }
-              var fd = new URLSearchParams({action:"register_cdn", kind:m.kind, edition:m.ed, file_name:m.file.name, file_size:String(buf.byteLength), sha256:sha, external_url:upJ.url});
+              if(!upJ.ok){ log.innerHTML += "ERR "+m.kind+"<br>"; continue; }
+              var fd = new URLSearchParams({action:"register_cdn", kind:m.kind, edition:"", file_name:m.file.name, file_size:String(buf.byteLength), sha256:sha, external_url:upJ.url});
               await fetch("/admin/launcher", {method:"POST", body:fd});
-              log.innerHTML += "OK "+m.kind+" "+(m.ed||"app")+" ("+sha.slice(0,10)+")<br>";
+              log.innerHTML += "OK "+m.kind.toUpperCase()+" ("+sha.slice(0,10)+")<br>";
             }
             log.innerHTML += "<b>Done! Reloading...</b>";
             setTimeout(()=>location.reload(), 900);
