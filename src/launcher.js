@@ -374,6 +374,7 @@ export async function handleLauncherAndCdn(ctx, pathname, user) {
         ["com.pubg.imobile", "BGMI"],
         ["com.vng.pubgmobile", "VNG"],
         ["com.rekoo.pubgm", "Taiwan (TW)"],
+        ["com.tencent.igfit", "PUBG Flash"],
       ];
       if (method === "POST") {
         const { fields } = await parseBody(request);
